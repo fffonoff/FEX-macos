@@ -24,6 +24,9 @@ option or setting, so Linux and Windows builds behave as upstream's do.
   allocator setup (`SetupHooks`, `Setup48BitAllocatorIfExists` and the
   `GetHostVABits`, `StealMemoryRegion` and `CollectMemoryGaps` they use). The
   `EnableCodeCachingWIP` code cache is not loaded there.
+- FEXCore's code memory (`VirtualAlloc` with `Execute`) is `MAP_JIT` and
+  written only inside `ScopedJITWrite`. A host signed with the hardened runtime
+  needs the `com.apple.security.cs.allow-jit` entitlement.
 
 ## Building
 

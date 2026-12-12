@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #ifdef __APPLE__
 #include <malloc/malloc.h>
+#include <pthread.h>
 #else
 #include <malloc.h>
 #endif
@@ -115,14 +116,23 @@ FEX_DEFAULT_VISIBILITY extern MMAP_Hook mmap;
 FEX_DEFAULT_VISIBILITY extern MUNMAP_Hook munmap;
 FEX_DEFAULT_VISIBILITY extern void VirtualName(const char* Name, void* Ptr, size_t Size);
 
+#ifdef __APPLE__
+// Apple silicon refuses RWX anonymous memory unless it is MAP_JIT; see ScopedJITWrite.
+inline constexpr int JIT_MAP_FLAGS = MAP_JIT;
+#else
+inline constexpr int JIT_MAP_FLAGS = 0;
+#endif
+
 // All commit parameters are ignored here, they are unnecessary as Linux supports overcommit
 
 inline void* VirtualAlloc(size_t Size, bool Execute = false, bool Commit = true) {
-  return FEXCore::Allocator::mmap(nullptr, Size, PROT_READ | PROT_WRITE | (Execute ? PROT_EXEC : 0), MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  return FEXCore::Allocator::mmap(nullptr, Size, PROT_READ | PROT_WRITE | (Execute ? PROT_EXEC : 0),
+                                  MAP_PRIVATE | MAP_ANONYMOUS | (Execute ? JIT_MAP_FLAGS : 0), -1, 0);
 }
 
 inline void* VirtualAlloc(void* Base, size_t Size, bool Execute = false, bool Commit = true) {
-  return FEXCore::Allocator::mmap(Base, Size, PROT_READ | PROT_WRITE | (Execute ? PROT_EXEC : 0), MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  return FEXCore::Allocator::mmap(Base, Size, PROT_READ | PROT_WRITE | (Execute ? PROT_EXEC : 0),
+                                  MAP_PRIVATE | MAP_ANONYMOUS | (Execute ? JIT_MAP_FLAGS : 0), -1, 0);
 }
 
 inline void VirtualFree(void* Ptr, size_t Size) {
@@ -152,6 +162,44 @@ inline void VirtualTHPControl(const void* Ptr, size_t Size, THPControl Control) 
 #endif
 }
 
+#endif
+
+// Lets this thread write code memory until the scope ends; scopes nest. On macOS a MAP_JIT page is either writable or
+// executable for a given thread (pthread_jit_write_protect_np), so JIT code must not run on this thread inside a scope.
+// Elsewhere code memory is RWX and this is empty.
+#ifdef __APPLE__
+class ScopedJITWrite final {
+public:
+  // Writes are enabled after every increment, so a signal handler that interrupts this enables them for itself.
+  ScopedJITWrite() {
+    const auto Depth = reinterpret_cast<uintptr_t>(pthread_getspecific(DepthKey));
+    pthread_setspecific(DepthKey, reinterpret_cast<void*>(Depth + 1));
+    pthread_jit_write_protect_np(0);
+  }
+  ~ScopedJITWrite() {
+    const auto Depth = reinterpret_cast<uintptr_t>(pthread_getspecific(DepthKey)) - 1;
+    pthread_setspecific(DepthKey, reinterpret_cast<void*>(Depth));
+    if (Depth == 0) {
+      pthread_jit_write_protect_np(1);
+    }
+  }
+  ScopedJITWrite(const ScopedJITWrite&) = delete;
+  ScopedJITWrite& operator=(const ScopedJITWrite&) = delete;
+
+private:
+  // A pthread key, not thread_local: Darwin mallocs a thread's thread_local storage on first access, and signal
+  // handlers open scopes.
+  static inline const pthread_key_t DepthKey = [] {
+    pthread_key_t Key;
+    if (pthread_key_create(&Key, nullptr) != 0) {
+      ERROR_AND_DIE_FMT("ScopedJITWrite: pthread_key_create failed");
+    }
+    return Key;
+  }();
+};
+#else
+// Empty, so maybe_unused keeps -Wunused-variable quiet where a scope is declared.
+class [[maybe_unused]] ScopedJITWrite final {};
 #endif
 
 // Memory allocation routines to be defined externally.
