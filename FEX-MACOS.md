@@ -27,6 +27,13 @@ option or setting, so Linux and Windows builds behave as upstream's do.
 - FEXCore's code memory (`VirtualAlloc` with `Execute`) is `MAP_JIT` and
   written only inside `ScopedJITWrite`. A host signed with the hardened runtime
   needs the `com.apple.security.cs.allow-jit` entitlement.
+- The guards at the end of the code buffer and of the JIT's temporary buffer
+  cover a 16K page (`FEX_GUARD_SIZE`). The code buffer's is a `PROT_NONE`
+  mapping over its tail, since Darwin refuses `mprotect` on `MAP_JIT` memory.
+
+The 16K guards follow the `tolkara/darwin-arm64` branch of Tolkara's FEX
+(https://github.com/tolkara/FEX), redone here so that Linux and Windows keep
+upstream's behavior.
 
 ## Building
 

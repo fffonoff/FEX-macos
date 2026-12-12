@@ -21,10 +21,17 @@ CodeBuffer::CodeBuffer(size_t Size, bool ShouldBeNamed)
   Ptr = static_cast<uint8_t*>(FEXCore::Allocator::VirtualAlloc(Size, true));
   LOGMAN_THROW_A_FMT(!!Ptr, "Couldn't allocate code buffer");
 
-  // Protect the last page of the allocated buffer to trigger SIGSEGV on write access
-  uintptr_t LastPageAddr = AlignDown(reinterpret_cast<uintptr_t>(Ptr) + Size - 1, FEXCore::Utils::FEX_PAGE_SIZE);
-  if (!FEXCore::Allocator::VirtualProtect(reinterpret_cast<void*>(LastPageAddr), FEXCore::Utils::FEX_PAGE_SIZE,
-                                          FEXCore::Allocator::ProtectOptions::None)) {
+  // Protect the last page of the allocated buffer to trigger a fault on write access
+  uintptr_t LastPageAddr = AlignDown(reinterpret_cast<uintptr_t>(Ptr) + Size - 1, FEXCore::Utils::FEX_GUARD_SIZE);
+#ifdef __APPLE__
+  // Darwin refuses mprotect on MAP_JIT memory, so a PROT_NONE mapping replaces the tail; the destructor's munmap frees it too.
+  const bool Guarded = FEXCore::Allocator::mmap(reinterpret_cast<void*>(LastPageAddr), FEXCore::Utils::FEX_GUARD_SIZE, PROT_NONE,
+                                                MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) != MAP_FAILED;
+#else
+  const bool Guarded = FEXCore::Allocator::VirtualProtect(reinterpret_cast<void*>(LastPageAddr), FEXCore::Utils::FEX_GUARD_SIZE,
+                                                          FEXCore::Allocator::ProtectOptions::None);
+#endif
+  if (!Guarded) {
     LogMan::Msg::EFmt("Failed to mprotect last page of code buffer.");
   }
 
