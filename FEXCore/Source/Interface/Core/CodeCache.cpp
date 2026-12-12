@@ -665,6 +665,10 @@ CodeCache::LoadCache(std::span<std::byte> CacheFile, const ExecutableFileInfo& F
   if (!EnableCodeCaching) {
     return nullptr;
   }
+#ifdef __APPLE__
+  // FinalizeCodePages makes relocated code visible with Linux's mremap, which Darwin lacks: no cache is loaded.
+  return nullptr;
+#endif
 
   FEXCORE_PROFILE_SCOPED("LoadCache");
 
@@ -953,7 +957,7 @@ void CodeCache::FinalizeCodePages(MappedCodeCacheFile& Code, std::span<std::byte
 
   FEXCORE_PROFILE_SCOPED("FinalizeCodePages");
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
   // Atomicity is critical when making the finalized code data visible.
   // We ensure this by remapping a temporary buffer onto the PROT_NONE
   // placeholder page in CodeBuffer. Some constraints to keep in mind are:

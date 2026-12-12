@@ -4,14 +4,22 @@
 #include <FEXCore/Utils/CompilerDefs.h>
 #include <FEXCore/Utils/LogManager.h>
 
-#ifndef _WIN32
+#if defined(__APPLE__)
+#include <filesystem>
+#elif !defined(_WIN32)
 #include <dirent.h>
 #include <fcntl.h>
 #include <unistd.h>
 #endif
 
 namespace FEXCore::FileUtils {
-#ifndef _WIN32
+#if defined(__APPLE__)
+// Darwin has no getdents64: remove the tree as Windows does.
+FEX_DEFAULT_VISIBILITY bool RecursiveRemoveDirectory(const fextl::string& Directory) {
+  std::error_code ec;
+  return std::filesystem::remove_all(Directory, ec) != ~0ULL;
+}
+#elif !defined(_WIN32)
 static inline bool unlinkat(int fd, const char* path, bool dir) {
   if (::unlinkat(fd, path, dir ? AT_REMOVEDIR : 0) == -1) {
     return errno == ENOENT;

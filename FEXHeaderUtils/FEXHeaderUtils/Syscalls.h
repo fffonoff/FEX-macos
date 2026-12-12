@@ -7,7 +7,10 @@
 #include <sched.h>
 #include <signal.h>
 #include <stdio.h>
-#ifndef _WIN32
+#if defined(__APPLE__)
+#include <pthread.h>
+#include <sys/random.h>
+#elif !defined(_WIN32)
 #include <syscall.h>
 #else
 #include <processthreadsapi.h>
@@ -51,7 +54,28 @@ namespace FHU::Syscalls {
 #define SYS_pidfd_open 434
 #endif
 
-#ifndef _WIN32
+#if defined(__APPLE__)
+// Darwin: no raw Linux syscalls. Only what FEXCore itself calls is provided.
+// Always CPU 0: CPUID indexes the host's CPUMIDRs with it, and a host may list fewer cores than the machine has.
+inline int32_t getcpu(uint32_t* cpu, uint32_t* node) {
+  if (cpu) {
+    *cpu = 0;
+  }
+  if (node) {
+    *node = 0;
+  }
+  return 0;
+}
+inline int32_t gettid() {
+  uint64_t Tid {};
+  pthread_threadid_np(nullptr, &Tid);
+  return static_cast<int32_t>(Tid);
+}
+inline ssize_t getrandom(void* buf, size_t buflen, unsigned int) {
+  // getentropy fills at most 256 bytes; FEXCore asks for 8.
+  return ::getentropy(buf, buflen) == 0 ? static_cast<ssize_t>(buflen) : -1;
+}
+#elif !defined(_WIN32)
 inline int32_t getcpu(uint32_t* cpu, uint32_t* node) {
   // Third argument is unused
 #if defined(HAS_SYSCALL_GETCPU) && HAS_SYSCALL_GETCPU

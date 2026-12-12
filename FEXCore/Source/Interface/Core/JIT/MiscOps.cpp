@@ -5,7 +5,7 @@ tags: backend|arm64
 $end_info$
 */
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
 #include <syscall.h>
 #endif
 
@@ -234,9 +234,10 @@ DEF_OP(ProcessorID) {
     mrs(GetReg(Node), ARMEmitter::SystemRegister::TPIDRRO_EL0);
     return;
   }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
   else {
-    // If on Windows and TPIDRRO isn't supported (like in wine), then this is a programming error.
+    // If on Windows or Darwin and TPIDRRO isn't supported (like in wine), then this is a programming error.
+    // Darwin has no getcpu syscall to fall back on.
     ERROR_AND_DIE_FMT("Unsupported");
   }
 #else

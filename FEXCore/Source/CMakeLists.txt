@@ -10,7 +10,8 @@ set(FEXCORE_BASE_SRCS
   Utils/SpinWaitLock.cpp
   Utils/WildcardMatcher.cpp)
 
-if (NOT MINGW)
+# The 64-bit allocator serves only the Linux frontends' allocator setup, which macOS builds leave out.
+if (NOT MINGW AND NOT APPLE)
   list(APPEND FEXCORE_BASE_SRCS
     Utils/Allocator/64BitAllocator.cpp)
 endif()

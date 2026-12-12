@@ -19,6 +19,34 @@ option or setting, so Linux and Windows builds behave as upstream's do.
 
 - `WritePriorityMutex` waits and wakes with Darwin's `os_sync` (macOS 14.4
   and later), waking every waiter.
+- FEXCore builds on macOS arm64 as static libraries, with Darwin calls in
+  place of Linux-only ones and the Linux frontends left out, along with their
+  allocator setup (`SetupHooks`, `Setup48BitAllocatorIfExists` and the
+  `GetHostVABits`, `StealMemoryRegion` and `CollectMemoryGaps` they use). The
+  `EnableCodeCachingWIP` code cache is not loaded there.
+
+## Building
+
+FEXCore needs three of FEX's submodules; with the options below, the rest
+can stay unfetched:
+
+```bash
+git submodule update --init --depth 1 External/fmt External/xxhash External/unordered_dense
+```
+
+A host configures the tree with these, fmt and xxhash built from their
+submodules so that their static libraries are there to link, and without LTO
+so that the libraries hold machine code rather than LLVM bitcode:
+
+```
+-DCMAKE_DISABLE_FIND_PACKAGE_fmt=ON -DCMAKE_DISABLE_FIND_PACKAGE_xxhash=ON
+-DBUILD_TESTING=OFF -DENABLE_LTO=OFF
+```
+
+It also sets `CMAKE_OSX_DEPLOYMENT_TARGET` to its own minimum macOS, 14.4 or
+later, builds only the targets `FEXCore FEXCore_Base JemallocDummy fmt`, and
+links the static libraries they produce: FEXCore, FEXCore_Base,
+JemallocDummy, fmt, xxhash, softfloat_3e and cephes_128bit.
 
 ## Updating from upstream
 

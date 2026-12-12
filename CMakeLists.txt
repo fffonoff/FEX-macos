@@ -61,9 +61,9 @@ if (NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "Unsupported pointer size ${CMAKE_SIZEOF_VOID_P}."
     " FEX only supports 64-bit (8-byte pointer) systems."
     " If you believe this is in error, file an issue.")
-elseif (NOT (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+elseif (NOT (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE))
   message(FATAL_ERROR "Unsupported system type ${CMAKE_SYSTEM_NAME}."
-    " FEX only supports Linux and Windows."
+    " FEX only supports Linux and Windows, and FEXCore alone on macOS."
     " If you believe this is in error, file an issue.")
 endif()
 
@@ -83,6 +83,12 @@ else ()
   if (CMAKE_CXX_COMPILER_VERSION VERSION_LESS ${CLANG_MINIMUM_VERSION})
     message(FATAL_ERROR "Clang version too old for FEX. Need at least ${CLANG_MINIMUM_VERSION} but has ${CMAKE_CXX_COMPILER_VERSION}")
   endif()
+endif()
+
+if (APPLE)
+  # FEX's rpmalloc allocator and the jemalloc glibc allocator are not ported to Darwin: FEXCore uses the system malloc.
+  set(ENABLE_FEX_ALLOCATOR FALSE)
+  set(ENABLE_JEMALLOC_GLIBC_ALLOC FALSE)
 endif()
 
 ## Architecture Handling ##
@@ -167,7 +173,12 @@ if(NOT TARGET uninstall)
 endif()
 
 # These options are meant for package management
-set(TUNE_CPU "native" CACHE STRING "Override the CPU the build is tuned for")
+# "native" reads /proc/cpuinfo, which macOS does not have.
+if (APPLE)
+  set(TUNE_CPU "none" CACHE STRING "Override the CPU the build is tuned for")
+else()
+  set(TUNE_CPU "native" CACHE STRING "Override the CPU the build is tuned for")
+endif()
 set(TUNE_ARCH "generic" CACHE STRING "Override the Arch the build is tuned for")
 set(OVERRIDE_VERSION "detect" CACHE STRING "Override the FEX version")
 set(OVERRIDE_HASH "detect" CACHE STRING "Override the FEX git hash")
@@ -330,7 +341,7 @@ if (ENABLE_JEMALLOC_GLIBC_ALLOC)
   # Required for thunks to work.
   # All host native libraries will use this allocator, while *most* other FEX internal allocations will use the other jemalloc allocator.
   add_subdirectory(External/jemalloc_glibc/)
-elseif (NOT MINGW)
+elseif (NOT MINGW AND NOT APPLE)
   message(STATUS
     " jemalloc glibc allocator disabled!\n"
     " This is not a recommended configuration!\n"
@@ -341,7 +352,7 @@ endif()
 if (ENABLE_FEX_ALLOCATOR)
   # The rpmalloc subproject that all FEXCore fextl objects allocate through.
   add_subdirectory(External/rpmalloc/)
-elseif (NOT MINGW)
+elseif (NOT MINGW AND NOT APPLE)
   message (STATUS
     " FEX allocator is disabled!\n"
     " This is not a recommended configuration!\n"
@@ -441,7 +452,8 @@ else()
 endif()
 
 find_package(range-v3 QUIET)
-if (NOT range-v3_FOUND)
+# Only the frontends in Source/ use range-v3, and an Apple build leaves them out.
+if (NOT range-v3_FOUND AND NOT APPLE)
   add_subdirectory(External/range-v3/)
   target_compile_definitions(range-v3 INTERFACE RANGES_DISABLE_DEPRECATED_WARNINGS)
 endif()
@@ -617,14 +629,16 @@ add_subdirectory(FEXHeaderUtils/)
 add_subdirectory(CodeEmitter/)
 add_subdirectory(FEXCore/)
 
-if (ARCHITECTURE_arm64 AND NOT MINGW AND NOT BUILD_STEAM_SUPPORT)
+if (ARCHITECTURE_arm64 AND NOT MINGW AND NOT APPLE AND NOT BUILD_STEAM_SUPPORT)
   # Binfmt_misc files must be installed prior to Source/ installs
   add_subdirectory(Data/binfmts/)
 endif()
 
-add_subdirectory(Source/)
+if (NOT APPLE)
+  add_subdirectory(Source/)
+endif()
 
-if (NOT BUILD_STEAM_SUPPORT)
+if (NOT BUILD_STEAM_SUPPORT AND NOT APPLE)
   add_subdirectory(Data/AppConfig/)
 endif()
 

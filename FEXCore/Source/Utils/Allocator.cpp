@@ -44,6 +44,7 @@ using GLIBC_FREE_Hook = void (*)(void*, const void* caller);
 
 static fextl::unique_ptr<Alloc::HostAllocator> Alloc64 {};
 
+#ifndef __APPLE__ // Darwin leaves out the Linux frontends' allocator setup.
 static void* FEX_mmap(void* addr, size_t length, int prot, int flags, int fd, off_t offset) {
   void* Result = Alloc64->Mmap(addr, length, prot, flags, fd, offset);
   if (Result >= (void*)-4096) {
@@ -56,8 +57,10 @@ static void* FEX_mmap(void* addr, size_t length, int prot, int flags, int fd, of
   }
   return Result;
 }
+#endif
 
 void VirtualName(const char* Name, void* Ptr, size_t Size) {
+#ifndef __APPLE__ // Darwin has no anonymous VMA names.
   static bool Supports {true};
   if (Supports) {
     auto Result = prctl(PR_SET_VMA, PR_SET_VMA_ANON_NAME, Ptr, Size, Name);
@@ -66,8 +69,10 @@ void VirtualName(const char* Name, void* Ptr, size_t Size) {
       Supports = false;
     }
   }
+#endif
 }
 
+#ifndef __APPLE__
 static int FEX_munmap(void* addr, size_t length) {
   int Result = Alloc64->Munmap(addr, length);
 
@@ -77,10 +82,12 @@ static int FEX_munmap(void* addr, size_t length) {
   }
   return Result;
 }
+#endif
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 
+#ifndef __APPLE__
 static void AssignHookOverrides(size_t PageSize) {
   SetupAllocatorHooks(FEX_mmap, FEX_munmap);
   FEXCore::Allocator::mmap = FEX_mmap;
@@ -92,6 +99,7 @@ void SetupHooks(size_t PageSize) {
   Alloc64 = Alloc::OSAllocator::Create64BitAllocator();
   AssignHookOverrides(PageSize);
 }
+#endif
 
 void ClearHooks() {
   SetupAllocatorHooks(::mmap, ::munmap);
@@ -102,6 +110,7 @@ void ClearHooks() {
 }
 #pragma GCC diagnostic pop
 
+#ifndef __APPLE__
 FEX_DEFAULT_VISIBILITY size_t GetHostVABits() {
   static uint64_t HostVABits = 0;
 
@@ -288,6 +297,7 @@ fextl::vector<MemoryRegion> Setup48BitAllocatorIfExists(size_t PageSize) {
 
   return Regions;
 }
+#endif
 
 void ReclaimMemoryRegion(const fextl::vector<MemoryRegion>& Regions) {
   for (const auto& Region : Regions) {

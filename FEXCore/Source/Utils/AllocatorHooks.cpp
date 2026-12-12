@@ -13,7 +13,11 @@
 #endif
 
 #include <cstdint>
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#else
 #include <malloc.h>
+#endif
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -211,7 +215,12 @@ void* calloc(size_t n, size_t size) {
   return ::calloc(n, size);
 }
 void* memalign(size_t align, size_t s) {
+#ifdef __APPLE__
+  void* r {};
+  return ::posix_memalign(&r, align < sizeof(void*) ? sizeof(void*) : align, s) == 0 ? r : nullptr;
+#else
   return ::memalign(align, s);
+#endif
 }
 void* valloc(size_t size) {
   return ::valloc(size);
@@ -226,10 +235,21 @@ void free(void* ptr) {
   return ::free(ptr);
 }
 size_t malloc_usable_size(void* ptr) {
+#ifdef __APPLE__
+  return ::malloc_size(ptr);
+#else
   return ::malloc_usable_size(ptr);
+#endif
 }
 void* aligned_alloc(size_t a, size_t s) {
+#ifdef __APPLE__
+  // Darwin's aligned_alloc refuses alignments below sizeof(void*), and fextl asks for alignof(T), as small as 1.
+  // Raised, the alignment no longer divides every size, which Darwin's aligned_alloc also refuses.
+  void* r {};
+  return ::posix_memalign(&r, a < sizeof(void*) ? sizeof(void*) : a, s) == 0 ? r : nullptr;
+#else
   return ::aligned_alloc(a, s);
+#endif
 }
 void aligned_free(void* ptr) {
   return ::free(ptr);
