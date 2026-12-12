@@ -4,7 +4,9 @@
 #include <cstdint>
 #include <limits.h>
 
-#if !defined(_WIN32)
+#if defined(__APPLE__)
+#include <os/os_sync_wait_on_address.h>
+#elif !defined(_WIN32)
 #include <linux/futex.h> /* Definition of FUTEX_* constants */
 #include <sys/syscall.h> /* Definition of SYS_* constants */
 #include <unistd.h>
@@ -116,6 +118,7 @@ public:
       // This thread already incremented `WRITE_WAITER_INCREMENT` before this loop.
       // - Linux waits for the full 32-bits to change (With bitset wakeup).
       // - Win32 also waits for the full 32-bits to change (with offset addr on the reader side to reduce stampeding).
+      // - Darwin also waits for the full 32-bits to change (and every wake-up wakes all waiters).
       FutexWaitForWriteAvailable(Desired);
 
       Expected = AtomicFutex.load(std::memory_order_relaxed);
@@ -165,6 +168,7 @@ public:
       // Desired[30][15:0]  == READ_WAIT_BIT and number of read-owners (draining to zero as write-side is set)
       // - Linux waits for full 32-bit futex.
       // - Win32 waits for upper 16-bits to not match (Either zero writer owned, writer-wait is draining, and `READ_WAITER_BIT` changed).
+      // - Darwin also waits for the full 32-bit word.
       // Can get some spurious wake-ups which will `or` the `READ_WAITER_BIT` again, which does nothing.
       FutexWaitForReadAvailable(Desired);
 
@@ -271,7 +275,24 @@ public:
 
 private:
 
-#if !defined(_WIN32)
+#if defined(__APPLE__)
+  // Darwin: os_sync_wait_on_address (macOS 14.4 and later). It takes only 4- or 8-byte words, so readers
+  // cannot wait on the upper half-word as on Windows: every waiter waits on the whole word, as on Linux.
+  void FutexWaitForWriteAvailable(uint32_t Expected) {
+    os_sync_wait_on_address(&Futex, Expected, sizeof(Futex), OS_SYNC_WAIT_ON_ADDRESS_NONE);
+  }
+  void FutexWaitForReadAvailable(uint32_t Expected) {
+    os_sync_wait_on_address(&Futex, Expected, sizeof(Futex), OS_SYNC_WAIT_ON_ADDRESS_NONE);
+  }
+  // Without futex bitsets nothing wakes only the writers, so waking one waiter could wake a reader, which waits
+  // again while the writer sleeps on: both wakes wake every waiter.
+  void FutexWakeWriter() {
+    os_sync_wake_by_address_all(&Futex, sizeof(Futex), OS_SYNC_WAKE_BY_ADDRESS_NONE);
+  }
+  void FutexWakeReaders() {
+    os_sync_wake_by_address_all(&Futex, sizeof(Futex), OS_SYNC_WAKE_BY_ADDRESS_NONE);
+  }
+#elif !defined(_WIN32)
   void FutexWaitForWriteAvailable(uint32_t Expected) {
     ::syscall(SYS_futex, &Futex, FUTEX_PRIVATE_FLAG | FUTEX_WAIT_BITSET, Expected, nullptr, nullptr, FUTEX_BITSET_WAIT_WRITERS);
   }
