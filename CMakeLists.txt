@@ -37,6 +37,7 @@ option(ENABLE_GLIBC_ALLOCATOR_HOOK_FAULT "Enables glibc memory allocation hookin
 option(USE_PDB_DEBUGINFO "Build debug info in PDB format" FALSE)
 option(BUILD_STEAM_SUPPORT "Enable Steam integration" FALSE)
 option(FEX_GUEST_ADDRESS_WINDOW "Run 32-bit guests at a 4 GB-aligned host address window (arm64)" FALSE)
+option(FEX_SUSPEND_DOORBELL "Check SuspendDoorbell outside Windows too, so a host can suspend guest code" FALSE)
 
 set(X86_32_TOOLCHAIN_FILE "${CMAKE_CURRENT_SOURCE_DIR}/Data/CMake/toolchain_x86_32.cmake" CACHE FILEPATH "Toolchain file for the (cross-)compiler targeting i686")
 set(X86_64_TOOLCHAIN_FILE "${CMAKE_CURRENT_SOURCE_DIR}/Data/CMake/toolchain_x86_64.cmake" CACHE FILEPATH "Toolchain file for the (cross-)compiler targeting x86_64")
@@ -130,6 +131,10 @@ endif()
 
 if (BUILD_STEAM_SUPPORT)
   add_compile_definitions(FEX_STEAM_SUPPORT=1)
+endif()
+
+if (FEX_SUSPEND_DOORBELL)
+  add_compile_definitions(FEX_SUSPEND_DOORBELL=1)
 endif()
 
 if (ENABLE_FEXCORE_PROFILER)

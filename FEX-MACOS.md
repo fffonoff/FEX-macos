@@ -47,6 +47,12 @@ option or setting, so Linux and Windows builds behave as upstream's do.
 - `SMCChecks` gains mode 3 (`writable`), on macOS only: like `full`, it checks
   code before every run, but only in blocks that hold writable code. A host
   reports as writable every range whose code can change.
+- `FEX_SUSPEND_DOORBELL`, a CMake option, has the JIT check `SuspendDoorbell`
+  outside Windows too, so that a host can suspend a thread as the Windows
+  frontends do. Such a build expects the host to define it too, to clear the
+  doorbell it sets and to handle the `brk #0xCAFE` raised at the next block
+  entry or backward branch; a loop that a conditional jump closes within one
+  multiblock is not checked.
 
 The address window and the 16K guards follow the `tolkara/darwin-arm64` branch
 of Tolkara's FEX (https://github.com/tolkara/FEX), redone here so that Linux
@@ -71,6 +77,8 @@ address window on, since macOS leaves nothing below 4 GB for a 32-bit guest:
 -DBUILD_TESTING=OFF -DENABLE_LTO=OFF
 -DFEX_GUEST_ADDRESS_WINDOW=ON
 ```
+
+A host that preempts guest threads adds `-DFEX_SUSPEND_DOORBELL=ON`.
 
 It also sets `CMAKE_OSX_DEPLOYMENT_TARGET` to its own minimum macOS, 14.4 or
 later, builds only the targets `FEXCore FEXCore_Base JemallocDummy fmt`, and

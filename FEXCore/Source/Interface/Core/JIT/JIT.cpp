@@ -818,7 +818,7 @@ void Arm64JITCore::EmitSuspendInterruptCheck() {
     }
   }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(FEX_SUSPEND_DOORBELL)
   static constexpr uint16_t SuspendMagic {0xCAFE};
 
   ldr(TMP2.W(), STATE_PTR(CpuStateFrame, SuspendDoorbell));

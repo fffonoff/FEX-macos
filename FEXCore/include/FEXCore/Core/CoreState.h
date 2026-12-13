@@ -433,8 +433,9 @@ struct CpuStateFrame {
 
   InternalThreadState* Thread;
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(FEX_SUSPEND_DOORBELL)
   // Set by the kernel on ARM64EC whenever the JIT should cooperatively suspend running guest code.
+  // Outside Windows, a host that sets it defines FEX_SUSPEND_DOORBELL too: FEX's CMake defines it only for FEX.
   uint32_t SuspendDoorbell {};
 #endif
 
