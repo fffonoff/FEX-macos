@@ -657,10 +657,11 @@ FEXCore::CPUID::FunctionResults CPUIDEmu::Function_07h(uint32_t Leaf) const {
   const uint32_t SupportsAVXVNNI = SupportsAVX() && (CTX->HostFeatures.SupportsI8MM || CTX->HostFeatures.SupportsDotProd);
 
   if (Leaf == 0) {
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
     constexpr uint32_t SUPPORTS_RDPID = 1;
 #else
-    // RDPID under WIN32 is only supported if CPUIndex is available in TPIDRRO.
+    // RDPID under WIN32 and Darwin is only supported if CPUIndex is available in TPIDRRO.
+    // Darwin has no getcpu syscall, and its TPIDRRO holds the thread's TSD pointer.
     const uint32_t SUPPORTS_RDPID = SupportsCPUIndexInTPIDRRO;
 #endif
 
@@ -1040,10 +1041,11 @@ FEXCore::CPUID::FunctionResults CPUIDEmu::Function_8000_0000h(uint32_t Leaf) con
 // Extended processor and feature bits
 FEXCore::CPUID::FunctionResults CPUIDEmu::Function_8000_0001h(uint32_t Leaf) const {
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
   constexpr uint32_t SUPPORTS_RDTSCP = 1;
 #else
-  // RDTSCP under WIN32 is only supported if CPUIndex is available in TPIDRRO.
+  // RDTSCP under WIN32 and Darwin is only supported if CPUIndex is available in TPIDRRO.
+  // Darwin has no getcpu syscall, and its TPIDRRO holds the thread's TSD pointer.
   const uint32_t SUPPORTS_RDTSCP = SupportsCPUIndexInTPIDRRO;
 #endif
   FEXCore::CPUID::FunctionResults Res {};
