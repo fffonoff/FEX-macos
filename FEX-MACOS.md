@@ -35,6 +35,10 @@ option or setting, so Linux and Windows builds behave as upstream's do.
   address g is host address `base | g`. Such a build expects the host to set
   the window and keep the segment tables inside it. Thunks, `HandleCallback`
   and the disk cache do not translate addresses; a host leaves them unused.
+- `VirtualDontNeed` zeroes pages with `MADV_ZERO`, since Darwin's
+  `MADV_DONTNEED`, unlike Linux's, keeps their contents. The pages stay
+  resident, and `MADV_ZERO` widens a range to whole 16K pages, so a host
+  puts `CallRetStackBase` on a 16K boundary.
 
 The address window and the 16K guards follow the `tolkara/darwin-arm64` branch
 of Tolkara's FEX (https://github.com/tolkara/FEX), redone here so that Linux

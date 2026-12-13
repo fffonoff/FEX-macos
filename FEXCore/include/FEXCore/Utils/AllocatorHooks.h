@@ -7,8 +7,10 @@
 #ifndef _WIN32
 #include <stdlib.h>
 #ifdef __APPLE__
+#include <errno.h>
 #include <malloc/malloc.h>
 #include <pthread.h>
+#include <string.h>
 #else
 #include <malloc.h>
 #endif
@@ -139,7 +141,20 @@ inline void VirtualFree(void* Ptr, size_t Size) {
   FEXCore::Allocator::munmap(Ptr, Size);
 }
 inline void VirtualDontNeed(void* Ptr, size_t Size, bool Recommit = true) {
+#ifdef __APPLE__
+  // Callers expect zero pages afterwards, as Linux's MADV_DONTNEED leaves them; Darwin's keeps the contents. MADV_ZERO
+  // (macOS 14.4) zeroes pages in place, without faulting in absent ones or releasing any. It widens the range to whole
+  // 16K pages, so ranges must be 16K-aligned. It refuses copy-on-write memory, as after a fork, with ENOTSUP; madvise(2)
+  // then asks callers to zero it themselves.
+  if (::madvise(Ptr, Size, MADV_ZERO) != 0) {
+    if (errno != ENOTSUP) {
+      ERROR_AND_DIE_FMT("VirtualDontNeed: madvise(MADV_ZERO) failed: {}", errno);
+    }
+    memset(Ptr, 0, Size);
+  }
+#else
   ::madvise(reinterpret_cast<void*>(Ptr), Size, MADV_DONTNEED);
+#endif
 }
 inline bool VirtualProtect(void* Ptr, size_t Size, ProtectOptions options) {
   int prot {PROT_NONE};
