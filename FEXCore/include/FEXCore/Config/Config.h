@@ -46,6 +46,7 @@ enum ConfigSMCChecks {
   CONFIG_SMC_NONE,
   CONFIG_SMC_MTRACK,
   CONFIG_SMC_FULL,
+  CONFIG_SMC_WRITABLE,
 };
 
 enum class LayerType {

@@ -88,6 +88,16 @@ Decoder::Decoder(FEXCore::Core::InternalThreadState* Thread)
   }
 }
 
+// SMCChecks=writable is macOS only: Linux's frontend reports a mapping's own protection, which misses code changed
+// through a writable alias of shared memory, and Windows' frontend tracks pages in every mode but none.
+static bool ChecksWritableCode([[maybe_unused]] FEXCore::Context::ContextImpl* CTX) {
+#ifdef __APPLE__
+  return CTX->Config.SMCChecks == FEXCore::Config::CONFIG_SMC_WRITABLE;
+#else
+  return false;
+#endif
+}
+
 bool Decoder::CheckRangeExecutable(uint64_t Address, uint64_t Size) {
   // Check for wraparound
   if (Address + Size < Address) {
@@ -1319,6 +1329,8 @@ void Decoder::AddBranchTarget(uint64_t Target) {
           .NumInstructions = BlockIt->NumInstructions - SplitIdx,
           .DecodedInstructions = BlockIt->DecodedInstructions + SplitIdx,
           .BlockStatus = BlockIt->BlockStatus,
+          // Upstream's split drops the flag; SMCChecks=writable keeps it so that both halves stay checked.
+          .ForceFullSMCDetection = BlockIt->ForceFullSMCDetection && ChecksWritableCode(CTX),
         };
 
         if (BlockIt->DataMasks.size()) {
@@ -1629,6 +1641,13 @@ void Decoder::DecodeLoop(const uint8_t* _InstStream, uint64_t GuestSizePause) {
       ++DecodedSize;
       ++BlockIt->NumInstructions;
       BlockIt->Size += DecodeInst->InstSize;
+
+      // SMCChecks=writable: code the frontend reports writable can change, so check its whole block.
+      // TODO: ExecutableRangeWritable describes the range of the instruction's last byte, so an instruction that
+      // starts in a writable range and ends in a read-only or non-executable one can leave its block unchecked.
+      if (ExecutableRangeWritable && ChecksWritableCode(CTX)) {
+        BlockIt->ForceFullSMCDetection = true;
+      }
 
       // if we weren't provided relocations (guest JIT), try to detect what we can
       if (WantsDataMasks && BlockIt->BlockStatus == DecodedBlockStatus::SUCCESS && BlockInfo.Is64BitMode && !Relocations) {

@@ -44,6 +44,9 @@ option or setting, so Linux and Windows builds behave as upstream's do.
   holds a TSD pointer, not a CPU index.
 - A 64-bit guest stops FEXCore with an error, since the 64-bit register
   lists use x18, which Darwin zeroes whenever a thread enters the kernel.
+- `SMCChecks` gains mode 3 (`writable`), on macOS only: like `full`, it checks
+  code before every run, but only in blocks that hold writable code. A host
+  reports as writable every range whose code can change.
 
 The address window and the 16K guards follow the `tolkara/darwin-arm64` branch
 of Tolkara's FEX (https://github.com/tolkara/FEX), redone here so that Linux
