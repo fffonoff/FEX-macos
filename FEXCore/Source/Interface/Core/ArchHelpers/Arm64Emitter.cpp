@@ -388,6 +388,10 @@ Arm64Emitter::Arm64Emitter(FEXCore::Context::ContextImpl* ctx, void* EmissionPtr
 
   // Number of register available is dependent on what operating mode the proccess is in.
   if (EmitterCTX->Config.Is64BitMode()) {
+#ifdef __APPLE__
+    // x64::RA hands out x18, which Darwin zeroes whenever the thread enters the kernel.
+    ERROR_AND_DIE_FMT("64-bit guests are not supported on macOS");
+#endif
     StaticRegisters = x64::SRA;
     GeneralRegisters = x64::RA;
     GeneralRegistersNotPreserved = x64::NotPreserved_Dynamic;

@@ -42,6 +42,8 @@ option or setting, so Linux and Windows builds behave as upstream's do.
 - RDTSCP and RDPID are offered only with a CPU index in TPIDRRO, as on
   Windows. A host leaves `SupportsCPUIndexInTPIDRRO` off: Darwin's TPIDRRO
   holds a TSD pointer, not a CPU index.
+- A 64-bit guest stops FEXCore with an error, since the 64-bit register
+  lists use x18, which Darwin zeroes whenever a thread enters the kernel.
 
 The address window and the 16K guards follow the `tolkara/darwin-arm64` branch
 of Tolkara's FEX (https://github.com/tolkara/FEX), redone here so that Linux
