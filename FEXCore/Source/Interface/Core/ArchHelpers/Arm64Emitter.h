@@ -47,6 +47,13 @@ constexpr auto REG_AF = ARMEmitter::Reg::r27;
 
 constexpr auto REG_CALLRET_SP = ARMEmitter::XReg::x25;
 
+#ifdef FEX_GUEST_ADDRESS_WINDOW
+// x24 holds the host base of a 32-bit guest's address window and x19 the host address GetMemReg forms. Neither is
+// allocatable for 32-bit guests, and x24 is callee saved, so calls out of the JIT keep it.
+constexpr auto REG_GUEST_WINDOW = ARMEmitter::XReg::x24;
+constexpr auto REG_HOST_ADDR = ARMEmitter::XReg::x19;
+#endif
+
 // Vector temporaries
 constexpr auto VTMP1 = ARMEmitter::VReg::v0;
 constexpr auto VTMP2 = ARMEmitter::VReg::v1;

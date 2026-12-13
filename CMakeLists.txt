@@ -36,6 +36,7 @@ set_property(CACHE FEXCORE_PROFILER_BACKEND PROPERTY STRINGS gpuvis tracy)
 option(ENABLE_GLIBC_ALLOCATOR_HOOK_FAULT "Enables glibc memory allocation hooking with fault for CI testing")
 option(USE_PDB_DEBUGINFO "Build debug info in PDB format" FALSE)
 option(BUILD_STEAM_SUPPORT "Enable Steam integration" FALSE)
+option(FEX_GUEST_ADDRESS_WINDOW "Run 32-bit guests at a 4 GB-aligned host address window (arm64)" FALSE)
 
 set(X86_32_TOOLCHAIN_FILE "${CMAKE_CURRENT_SOURCE_DIR}/Data/CMake/toolchain_x86_32.cmake" CACHE FILEPATH "Toolchain file for the (cross-)compiler targeting i686")
 set(X86_64_TOOLCHAIN_FILE "${CMAKE_CURRENT_SOURCE_DIR}/Data/CMake/toolchain_x86_64.cmake" CACHE FILEPATH "Toolchain file for the (cross-)compiler targeting x86_64")
@@ -114,6 +115,11 @@ elseif (processor MATCHES "^aarch64|^arm64|^armv8\.*")
   if (processor MATCHES "^arm64ec")
     set(ARCHITECTURE_arm64ec 1)
     add_compile_definitions(ARCHITECTURE_arm64ec=1)
+  endif()
+
+  # The window is for 32-bit guests; ARM64EC builds run only 64-bit ones.
+  if (FEX_GUEST_ADDRESS_WINDOW AND NOT ARCHITECTURE_arm64ec)
+    add_compile_definitions(FEX_GUEST_ADDRESS_WINDOW=1)
   endif()
 endif()
 

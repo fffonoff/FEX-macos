@@ -167,6 +167,16 @@ public:
   FEX_DEFAULT_VISIBILITY virtual void SetHardwareTSOSupport(bool HardwareTSOSupported) = 0;
 
   /**
+   * @brief Places a 32-bit guest's 4 GB at a 4 GB-aligned host base: guest address g is host address Base | g.
+   *
+   * Needs a FEX_GUEST_ADDRESS_WINDOW build; call it before creating threads. The JIT reads segment descriptors with
+   * guest loads, so segment_arrays must hold host pointers into the window, at least 64 KiB below its top. Displacements
+   * of under 16 KiB are added after translation and do not wrap, so keep 16 KiB below and 32 KiB above the window
+   * inaccessible. Thunks, HandleCallback and the disk cache do not translate addresses.
+   */
+  FEX_DEFAULT_VISIBILITY virtual void SetGuestAddressWindow(uint64_t Base) = 0;
+
+  /**
    * @brief Enable exiting the JIT when HLT is hit.
    *
    * This is to workaround a bug in Wine's longjump function which breaks our unittests.

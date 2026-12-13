@@ -333,6 +333,7 @@ DEF_OP(ValidateCode) {
   auto BaseReg = TMP2;
   auto TmpDataReg = TMP3;
   mov(ARMEmitter::Size::i64Bit, BaseReg, Base);
+  GuestToHostAddress(BaseReg, BaseReg);
 
   while (len >= 8) {
     ldr<ARMEmitter::IndexType::POST>(TmpDataReg, BaseReg, 8);

@@ -383,6 +383,9 @@ public:
 
   uint32_t StrictSplitLockMutex {};
 
+  // Host base of a 32-bit guest's address window; zero without one.
+  uint64_t GuestAddressWindow {};
+
   FEXCore::HostFeatures HostFeatures;
   // CPUID depends on HostFeatures so needs to be initialized after that.
   FEXCore::CPUIDEmu CPUID;
@@ -462,6 +465,20 @@ public:
 
   bool ExitOnHLTEnabled() const {
     return ExitOnHLT;
+  }
+
+  void SetGuestAddressWindow(uint64_t Base) override {
+#ifdef FEX_GUEST_ADDRESS_WINDOW
+    LOGMAN_THROW_A_FMT(!Config.Is64BitMode() && (Base & 0xFFFF'FFFF) == 0, "The guest address window is for a 32-bit guest, 4 GB aligned");
+    GuestAddressWindow = Base;
+#else
+    ERROR_AND_DIE_FMT("SetGuestAddressWindow needs a FEX_GUEST_ADDRESS_WINDOW build");
+#endif
+  }
+
+  // Host pointer to the guest code at GuestRIP; GuestAddressWindow is zero unless SetGuestAddressWindow set it.
+  const uint8_t* GuestCodePointer(uint64_t GuestRIP) const {
+    return reinterpret_cast<const uint8_t*>(GuestRIP | GuestAddressWindow);
   }
 
   bool AreMonoHacksActive() const {

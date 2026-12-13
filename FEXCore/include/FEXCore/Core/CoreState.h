@@ -395,6 +395,9 @@ struct JITPointers {
 
   // Copy of process-wide named vector constants data.
   alignas(16) uint64_t NamedVectorConstants[FEXCore::IR::NamedVectorConstant::NAMED_VECTOR_CONST_POOL_MAX][2];
+
+  // Host base of a 32-bit guest's address window, see Context::SetGuestAddressWindow.
+  uint64_t GuestAddressWindow {};
 };
 
 // Each guest JIT frame has one of these

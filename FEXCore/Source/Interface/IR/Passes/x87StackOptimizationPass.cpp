@@ -469,11 +469,19 @@ inline Ref X87StackOptimization::GetX87ValidTag_Slow(uint8_t Offset) {
 }
 
 inline Ref X87StackOptimization::LoadStackValueAtOffset_Slow(uint8_t Offset) {
+#ifdef FEX_GUEST_ADDRESS_WINDOW
+  // In a window build memory ops take guest addresses, so reach the x87 registers through the context.
+  auto Size = ReducedPrecisionMode ? OpSize::i64Bit : OpSize::i128Bit;
+  if (!TopValueCache[Offset]) {
+    TopValueCache[Offset] = IREmit->_LoadContextFPRIndexed(GetOffsetTopWithCache_Slow(Offset), Size, MMBaseOffset(), 16);
+  }
+#else
   OrderedNode* TopOffsetAddress = GetOffsetTopAddressWithCache_Slow(Offset);
   auto Size = ReducedPrecisionMode ? OpSize::i64Bit : OpSize::i128Bit;
   if (!TopValueCache[Offset]) {
     TopValueCache[Offset] = IREmit->_LoadMemFPR(Size, TopOffsetAddress, IREmit->_InlineConstant(MMBaseOffset()), Size, MemOffsetType::SXTX, 1);
   }
+#endif
   return TopValueCache[Offset];
 }
 
@@ -618,8 +626,12 @@ void X87StackOptimization::FlushCachedRegs() {
   auto Size = ReducedPrecisionMode ? OpSize::i64Bit : OpSize::i128Bit;
   for (size_t i = 0; i < FlushValuesPending.size(); i++) {
     if (FlushValuesPending[i]) {
+#ifdef FEX_GUEST_ADDRESS_WINDOW
+      IREmit->_StoreContextFPRIndexed(TopValueCache[i], GetOffsetTopWithCache_Slow(i), Size, MMBaseOffset(), 16);
+#else
       OrderedNode* TopOffsetAddress = GetOffsetTopAddressWithCache_Slow(i);
       IREmit->_StoreMemFPR(Size, TopValueCache[i], TopOffsetAddress, IREmit->_InlineConstant(MMBaseOffset()), Size, MemOffsetType::SXTX, 1);
+#endif
       // store
       FlushValuesPending[i] = false;
     }

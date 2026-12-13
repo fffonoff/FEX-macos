@@ -30,10 +30,15 @@ option or setting, so Linux and Windows builds behave as upstream's do.
 - The guards at the end of the code buffer and of the JIT's temporary buffer
   cover a 16K page (`FEX_GUARD_SIZE`). The code buffer's is a `PROT_NONE`
   mapping over its tail, since Darwin refuses `mprotect` on `MAP_JIT` memory.
+- `FEX_GUEST_ADDRESS_WINDOW`, a CMake option, puts a 32-bit guest's 4 GB at a
+  4 GB-aligned host base set with `Context::SetGuestAddressWindow`: guest
+  address g is host address `base | g`. Such a build expects the host to set
+  the window and keep the segment tables inside it. Thunks, `HandleCallback`
+  and the disk cache do not translate addresses; a host leaves them unused.
 
-The 16K guards follow the `tolkara/darwin-arm64` branch of Tolkara's FEX
-(https://github.com/tolkara/FEX), redone here so that Linux and Windows keep
-upstream's behavior.
+The address window and the 16K guards follow the `tolkara/darwin-arm64` branch
+of Tolkara's FEX (https://github.com/tolkara/FEX), redone here so that Linux
+and Windows keep upstream's behavior.
 
 ## Building
 
@@ -44,13 +49,15 @@ can stay unfetched:
 git submodule update --init --depth 1 External/fmt External/xxhash External/unordered_dense
 ```
 
-A host configures the tree with these, fmt and xxhash built from their
-submodules so that their static libraries are there to link, and without LTO
-so that the libraries hold machine code rather than LLVM bitcode:
+A host configures the tree with these: fmt and xxhash built from their
+submodules so that their static libraries are there to link, LTO off so that
+the libraries hold machine code rather than LLVM bitcode, and the guest
+address window on, since macOS leaves nothing below 4 GB for a 32-bit guest:
 
 ```
 -DCMAKE_DISABLE_FIND_PACKAGE_fmt=ON -DCMAKE_DISABLE_FIND_PACKAGE_xxhash=ON
 -DBUILD_TESTING=OFF -DENABLE_LTO=OFF
+-DFEX_GUEST_ADDRESS_WINDOW=ON
 ```
 
 It also sets `CMAKE_OSX_DEPLOYMENT_TARGET` to its own minimum macOS, 14.4 or

@@ -320,6 +320,15 @@ private:
     return IsFPR(IR::PhysicalRegister(Wrap).AsRegClass());
   }
 
+  // Host address of the guest address in Wrap: REG_HOST_ADDR for a 32-bit guest at an address window, valid until the
+  // next GetMemReg; otherwise Wrap's own register.
+  [[nodiscard]]
+  ARMEmitter::Register GetMemReg(IR::OrderedNodeWrapper Wrap);
+
+  // Sets Dst to the host address of the guest address in Guest when a 32-bit guest is at an address window; returns
+  // false and emits nothing otherwise.
+  bool GuestToHostAddress(ARMEmitter::Register Dst, ARMEmitter::Register Guest);
+
   [[nodiscard]]
   ARMEmitter::ExtendedMemOperand GenerateMemOperand(IR::OpSize AccessSize, ARMEmitter::Register Base, IR::OrderedNodeWrapper Offset,
                                                     IR::MemOffsetType OffsetType, uint8_t OffsetScale);

@@ -1361,13 +1361,13 @@ const Decoder::DecodeStream Decoder::AdjustAddrForSpecialRegion(const uint8_t* _
     // Offset 0x800: vgetcpu
     uint64_t Offset = RIP - VSyscall_Base;
     return DecodeStream {
-      .InstStream = _InstStream - EntryPoint + RIP,
+      .InstStream = reinterpret_cast<const uint8_t*>(RIP),
       .AdjustedInstStream = VSyscallData + Offset,
     };
   }
 
   return DecodeStream {
-    .InstStream = _InstStream - EntryPoint + RIP,
+    .InstStream = reinterpret_cast<const uint8_t*>(RIP),
     .AdjustedInstStream = _InstStream - EntryPoint + RIP,
   };
 }
