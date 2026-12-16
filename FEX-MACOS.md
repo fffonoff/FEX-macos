@@ -14,8 +14,9 @@ LLM-based coding tool. Nothing here is to be submitted to FEX-Emu.
 
 ## This fork's changes
 
-Each change is Apple-only, or takes effect only when a host turns on its
-option or setting, so Linux and Windows builds behave as upstream's do.
+Except for the bug fix at the end of the list, each change is Apple-only, or
+takes effect only when a host turns on its option or setting, so Linux and
+Windows builds behave as upstream's do.
 
 - `WritePriorityMutex` waits and wakes with Darwin's `os_sync` (macOS 14.4
   and later), waking every waiter.
@@ -53,6 +54,10 @@ option or setting, so Linux and Windows builds behave as upstream's do.
   doorbell it sets and to handle the `brk #0xCAFE` raised at the next block
   entry or backward branch; a loop that a conditional jump closes within one
   multiblock is not checked.
+- On every platform, a block compiled again because a branch did not reach
+  no longer keeps the first attempt's debug data, which made
+  `RestoreRIPFromHostPC` return a later guest instruction. Upstream still has
+  this bug at `72b2ff88a`.
 
 The address window and the 16K guards follow the `tolkara/darwin-arm64` branch
 of Tolkara's FEX (https://github.com/tolkara/FEX), redone here so that Linux
