@@ -14,9 +14,9 @@ LLM-based coding tool. Nothing here is to be submitted to FEX-Emu.
 
 ## This fork's changes
 
-Except for the bug fix at the end of the list, each change is Apple-only, or
-takes effect only when a host turns on its option or setting, so Linux and
-Windows builds behave as upstream's do.
+Except for the two bug fixes at the end of the list, each change is
+Apple-only, or takes effect only when a host turns on its option or setting,
+so Linux and Windows builds behave as upstream's do.
 
 - `WritePriorityMutex` waits and wakes with Darwin's `os_sync` (macOS 14.4
   and later), waking every waiter.
@@ -58,6 +58,10 @@ Windows builds behave as upstream's do.
   no longer keeps the first attempt's debug data, which made
   `RestoreRIPFromHostPC` return a later guest instruction. Upstream still has
   this bug at `72b2ff88a`.
+- On every platform, an instruction that cannot be decoded or fetched raises
+  its fault in code that is checked before it runs. Its check compared an
+  unset register, so FEXCore could compile it again without end. Upstream
+  still has this bug at `72b2ff88a`.
 
 The address window and the 16K guards follow the `tolkara/darwin-arm64` branch
 of Tolkara's FEX (https://github.com/tolkara/FEX), redone here so that Linux

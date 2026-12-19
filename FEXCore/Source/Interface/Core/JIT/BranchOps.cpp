@@ -363,7 +363,8 @@ DEF_OP(ValidateCode) {
     WorkingReg = TMP1;
   }
 
-  sub(ARMEmitter::Size::i32Bit, Dst, TMP1, CRC32Reg);
+  // Still zr for an instruction that could not be decoded or fetched, which has no length and a CRC of 0.
+  sub(ARMEmitter::Size::i32Bit, Dst, WorkingReg.R(), CRC32Reg);
 
   ARMEmitter::ForwardLabel End;
   cbz_OrRestart(ARMEmitter::Size::i32Bit, Dst, &End);
